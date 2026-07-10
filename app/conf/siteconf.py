@@ -476,19 +476,26 @@ class SiteConf:
             'PEER_COUNT': ["//div[@class='ant-form-item-control-input-content']/span[contains(text(),'正在做种: )]"],
         }
     }
-    # 公共BT站点
+    # 公共 BT 站点旧域名映射。仅用于兼容用户已保存的站点地址，
+    # 新建索引器时仍使用 PUBLIC_TORRENT_SITES 中的当前域名。
+    PUBLIC_TORRENT_SITE_ALIASES = {
+        'eztv.re': 'eztvx.to',
+        'skrbtla.top': 'skrbtso.cc',
+        'skrbtfi.top': 'skrbtso.cc'
+    }
+
+    # 公共 BT 站点
     PUBLIC_TORRENT_SITES = {
-        'rarbg.to': {
-            "parser": "Rarbg",
-            "proxy": True,
-            "language": "en"
-        },
         'dmhy.org': {
             "proxy": True
         },
-        'eztv.re': {
+        'eztvx.to': {
             "proxy": True,
-            "language": "en"
+            "language": "en",
+            "render": True,
+            # sites.dat 中仍是旧域名，用旧域名匹配打包配置后改写请求域名。
+            "legacy_domain": "https://eztv.re/",
+            "domain": "https://eztvx.to/"
         },
         'acg.rip': {
             "proxy": False
@@ -503,46 +510,46 @@ class SiteConf:
         },
         '1337x.to': {
             "proxy": True,
-            "language": "en"
+            "language": "en",
+            "render": True
         },
         'ext.to': {
             "proxy": True,
             "language": "en",
             "parser": "RenderSpider"
         },
-        'torrentgalaxy.to': {
-            "proxy": True,
-            "language": "en"
-        },
         'mikanani.me': {
-            "proxy": False
-        },
-        'gaoqing.fm': {
             "proxy": False
         },
         'www.mp4ba.vip': {
             "proxy": False,
-            "referer": True
+            "referer": True,
+            "render": True
         },
         'www.miobt.com': {
-            "proxy": True
+            "proxy": True,
+            "render": True
         },
         'katcr.to': {
             "proxy": True,
-            "language": "en"
+            "language": "en",
+            "render": True
         },
-        'btsow.quest': {
-            "proxy": True
-        },
-        'www.hdpianyuan.com': {
-            "proxy": False
-        },
-        'skrbtla.top': {
-            "proxy": False,
+        'bt4gprx.com': {
+            "proxy": True,
             "referer": True,
+            "render": True,
             "parser": "RenderSpider"
         },
+        'skrbtso.cc': {
+            "proxy": False,
+            "referer": True,
+            "parser": "RenderSpider",
+            "legacy_domain": "https://skrbtfi.top/",
+            "domain": "https://skrbtso.cc/"
+        },
         'www.comicat.org': {
-            "proxy": False
+            "proxy": False,
+            "render": True
         }
     }

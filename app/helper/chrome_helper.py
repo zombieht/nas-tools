@@ -128,8 +128,10 @@ class ChromeHelper(object):
 
     def pass_cloudflare(self, waittime=10):
         cloudflare = False
+        # Cloudflare 会根据浏览器语言返回不同的验证页标题。
+        challenge_titles = ["Just a moment...", "请稍候…", "正在进行安全验证"]
         for i in range(0, waittime):
-            if self.get_title() != "Just a moment...":
+            if self.get_title() not in challenge_titles:
                 cloudflare = True
                 break
             time.sleep(1)

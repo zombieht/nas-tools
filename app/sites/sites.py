@@ -635,14 +635,21 @@ class Sites:
             site_info = self.get_public_sites(url=page_url)
             if not site_info.get("referer"):
                 referer = None
-            req = RequestUtils(
-                headers=ua,
-                cookies=cookie,
-                referer=referer,
-                proxies=Config().get_proxies() if site_info.get("proxy") else None
-            ).get_res(url=page_url)
-            if req and req.status_code == 200:
-                if req.text:
+            if site_info.get("render"):
+                # Cloudflare 站点的详情页与搜索页使用相同的浏览器仿真。
+                page_source = self.__get_site_page_html(url=page_url,
+                                                        cookie=cookie,
+                                                        ua=ua,
+                                                        render=True,
+                                                        proxy=site_info.get("proxy"))
+            else:
+                req = RequestUtils(
+                    headers=ua,
+                    cookies=cookie,
+                    referer=referer,
+                    proxies=Config().get_proxies() if site_info.get("proxy") else None
+                ).get_res(url=page_url)
+                if req and req.status_code == 200 and req.text:
                     page_source = req.text
             # xpath解析
             if page_source:
@@ -661,9 +668,10 @@ class Sites:
         if render and chrome.get_status():
             # 开渲染
             if chrome.visit(url=url, cookie=cookie, ua=ua):
-                # 等待页面加载完成
-                time.sleep(10)
-                return chrome.get_html()
+                # 等待 Cloudflare 验证和页面加载完成。
+                if chrome.pass_cloudflare():
+                    time.sleep(10)
+                    return chrome.get_html()
         else:
             res = RequestUtils(
                 cookies=cookie,
@@ -749,6 +757,7 @@ class Sites:
         判断是否为公开BT站点
         """
         _, netloc = StringUtils.get_url_netloc(url)
+        netloc = SiteConf.PUBLIC_TORRENT_SITE_ALIASES.get(netloc, netloc)
         if netloc in SiteConf.PUBLIC_TORRENT_SITES.keys():
             return True
         return False
@@ -760,6 +769,7 @@ class Sites:
         """
         if url:
             _, netloc = StringUtils.get_url_netloc(url)
+            netloc = SiteConf.PUBLIC_TORRENT_SITE_ALIASES.get(netloc, netloc)
             return SiteConf.PUBLIC_TORRENT_SITES.get(netloc) or {}
         else:
             return SiteConf.PUBLIC_TORRENT_SITES.items()

@@ -6,6 +6,63 @@ from app.utils.commons import singleton
 from config import Config
 
 
+# sites.dat 是历史打包文件，新增站点在此以可审查的文本配置进行补充。
+BUILTIN_INDEXER_EXTENSIONS = [
+    {
+        "id": "bt4g",
+        "name": "BT4G",
+        "domain": "https://bt4gprx.com/",
+        "search": {
+            "paths": [
+                {
+                    "path": "search?q={keyword}",
+                    "method": "get"
+                }
+            ]
+        },
+        "torrents": {
+            "list": {
+                "selector": "div.notion-list > div.notion-list-item"
+            },
+            "fields": {
+                "title": {
+                    "selector": "div.notion-list-item-title > a",
+                    "attribute": "title"
+                },
+                "details": {
+                    "selector": "div.notion-list-item-title > a",
+                    "attribute": "href"
+                },
+                "download": {
+                    "detail": {
+                        "hash": "//a[contains(@href, 'downloadtorrentfile.com/hash/')]/@href"
+                    }
+                },
+                "size": {
+                    "selector": "div.notion-list-item-meta b.cpill"
+                },
+                "seeders": {
+                    "selector": "span.notion-seeders"
+                },
+                "leechers": {
+                    "selector": "span.notion-leechers"
+                },
+                "downloadvolumefactor": {
+                    "case": {
+                        "*": 0
+                    }
+                },
+                "uploadvolumefactor": {
+                    "case": {
+                        "*": 1
+                    }
+                }
+            }
+        }
+    }
+]
+
+
 @singleton
 class IndexerHelper:
     _indexers = []
@@ -19,6 +76,9 @@ class IndexerHelper:
                                    "sites.dat"),
                       "rb") as f:
                 self._indexers = pickle.load(f)
+            loaded_ids = {indexer.get("id") for indexer in self._indexers}
+            self._indexers.extend(indexer for indexer in BUILTIN_INDEXER_EXTENSIONS
+                                  if indexer.get("id") not in loaded_ids)
         except Exception as err:
             ExceptionUtils.exception_traceback(err)
 

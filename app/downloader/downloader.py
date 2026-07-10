@@ -1,4 +1,5 @@
 import os
+import re
 from threading import Lock
 
 import log
@@ -172,7 +173,11 @@ class Downloader:
                         content = Torrent.add_trackers_to_magnet(url=content, title=title)
                     # 解析出来的是HASH值，转换为磁力链
                     elif _hash:
-                        content = Torrent.convert_hash_to_magnet(hash_text=content, title=title)
+                        # 部分公开索引站将 info hash 放在下载链接中，
+                        # 先提取标准 40 位 hash，同时保持原有纯 hash 兼容。
+                        hash_match = re.search(r"[a-fA-F0-9]{40}", content)
+                        hash_text = hash_match.group() if hash_match else content
+                        content = Torrent.convert_hash_to_magnet(hash_text=hash_text, title=title)
                         if not content:
                             return None, "%s 转换磁力链失败" % content
                 # 从HTTP链接下载种子

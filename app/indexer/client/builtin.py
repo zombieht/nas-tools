@@ -71,7 +71,9 @@ class BuiltinIndexer(_IIndexClient):
                 language = None
                 render = False if not chrome_ok else None
                 parser = None
-            indexer = IndexerHelper().get_indexer(url=url,
+            # 域名迁移后先用旧域名匹配 sites.dat 中的打包配置，
+            # 再将实际请求域名切换为当前可用地址。
+            indexer = IndexerHelper().get_indexer(url=public_site.get("legacy_domain") or url,
                                                   cookie=site.get("cookie"),
                                                   ua=site.get("ua"),
                                                   name=site.get("name"),
@@ -83,6 +85,8 @@ class BuiltinIndexer(_IIndexClient):
                                                   language=language,
                                                   parser=parser)
             if indexer:
+                if public_site.get("domain"):
+                    indexer.domain = public_site.get("domain")
                 if indexer_id and indexer.id == indexer_id:
                     return indexer
                 if check and indexer_sites and indexer.id not in indexer_sites:
@@ -94,13 +98,15 @@ class BuiltinIndexer(_IIndexClient):
         # 公开站点
         if public:
             for site, attr in self.sites.get_public_sites():
-                indexer = IndexerHelper().get_indexer(url=site,
+                indexer = IndexerHelper().get_indexer(url=attr.get("legacy_domain") or site,
                                                       public=True,
                                                       proxy=attr.get("proxy"),
                                                       render=attr.get("render"),
                                                       language=attr.get("language"),
                                                       parser=attr.get("parser"))
                 if indexer:
+                    if attr.get("domain"):
+                        indexer.domain = attr.get("domain")
                     if indexer_id and indexer.id == indexer_id:
                         return indexer
                     if check and indexer_sites and indexer.id not in indexer_sites:
