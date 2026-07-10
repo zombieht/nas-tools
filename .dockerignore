@@ -1,0 +1,19 @@
+# 镜像使用当前提交的源码，但不携带版本库元数据和 CI 配置。
+.git
+.github
+.gitignore
+
+# 构建与运行镜像不需要测试、桌面打包和项目说明文件。
+tests
+windows
+README.md
+LICENSE.md
+docker/compose.yml
+docker/readme.md
+docker/volume.png
+
+# 排除本地运行生成的缓存和虚拟环境。
+**/__pycache__
+**/*.pyc
+**/*.pyo
+venv

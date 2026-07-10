@@ -1,97 +1,123 @@
 name: Build NAStool Windows
+
 on:
   workflow_dispatch:
   push:
     branches:
-      - master
+      - main
     paths:
       - version.py
       - .github/workflows/build-windows.yml
 
+permissions:
+  contents: read
+
 jobs:
-  Windows-build:
+  windows-build:
     runs-on: windows-latest
     steps:
-    - name: init Python 3.10.6
-      uses: actions/setup-python@v4
-      with:
-        python-version: '3.10.6'
-    - name: install dependent packages
-      run: |
-        python -m pip install --upgrade pip
-        pip install wheel numpy==1.23.5 pyparsing==3.0.9 wxpython==4.2.0 pyinstaller==5.7.0
-        git clone --depth=1 -b master https://github.com/jxxghp/nas-tools --recurse-submodule
-        cd nas-tools
-        pip install -r requirements.txt
-        echo ("NASTOOL_CONFIG=D:/a/nas-tools/nas-tools/nas-tools/config/config.yaml") >> $env:GITHUB_ENV
-        echo $env:NASTOOL_CONFIG
-      shell: pwsh
-    - name: package through pyinstaller
-      run: |
-        cd nas-tools
-        copy .\windows\rely\upx.exe c:\hostedtoolcache\windows\python\3.10.6\x64\Scripts
-        copy .\windows\rely\hook-cn2an.py c:\hostedtoolcache\windows\python\3.10.6\x64\lib\site-packages\pyinstaller\hooks
-        copy .\windows\rely\hook-zhconv.py c:\hostedtoolcache\windows\python\3.10.6\x64\lib\site-packages\pyinstaller\hooks
-        copy .\third_party.txt .\windows
-        copy .\windows\rely\template.jinja2 c:\hostedtoolcache\windows\Python\3.10.6\x64\lib\site-packages\setuptools\_vendor\pyparsing\diagram
-        xcopy .\web c:\hostedtoolcache\windows\python\3.10.6\x64\lib\site-packages\web\ /e
-        xcopy .\config c:\hostedtoolcache\windows\python\3.10.6\x64\lib\site-packages\config\ /e
-        xcopy .\db_scripts c:\hostedtoolcache\windows\python\3.10.6\x64\lib\site-packages\db_scripts\ /e
-        cd windows
-        pyinstaller nas-tools.spec
-      shell: pwsh
-    - name: upload windows file
-      uses: actions/upload-artifact@v3
-      with:
-        name: windows
-        path: D:/a/nas-tools/nas-tools/nas-tools/windows/dist/nas-tools.exe
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
-  Create-release_Send-message:
+      - name: Set up Python 3.10.6
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.10.6'
+
+      - name: Install dependent packages
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install wheel numpy==1.23.5 pyparsing==3.0.9 wxpython==4.2.0 pyinstaller==5.7.0
+          python -m pip install -r requirements.txt
+          # 使用当前工作区配置，确保打包的是触发工作流的提交，而不是上游 master。
+          "NASTOOL_CONFIG=${{ github.workspace }}/config/config.yaml" >> $env:GITHUB_ENV
+
+      - name: Package through PyInstaller
+        shell: pwsh
+        run: |
+          $pythonRoot = Split-Path -Parent (Get-Command python).Source
+          $sitePackages = python -c "import site; print(site.getsitepackages()[0])"
+          $pyInstallerHooks = Join-Path $sitePackages "PyInstaller/hooks"
+          $pyParsingDiagram = Join-Path $sitePackages "setuptools/_vendor/pyparsing/diagram"
+          $webPackage = Join-Path $sitePackages "web"
+          $configPackage = Join-Path $sitePackages "config"
+          $dbScriptsPackage = Join-Path $sitePackages "db_scripts"
+
+          Copy-Item windows/rely/upx.exe (Join-Path $pythonRoot "Scripts")
+          Copy-Item windows/rely/hook-cn2an.py $pyInstallerHooks
+          Copy-Item windows/rely/hook-zhconv.py $pyInstallerHooks
+          Copy-Item third_party.txt windows
+          Copy-Item windows/rely/template.jinja2 $pyParsingDiagram
+          # 先创建目标目录再复制内容，避免目标已存在时产生双层嵌套目录。
+          New-Item -ItemType Directory -Force -Path $webPackage, $configPackage, $dbScriptsPackage | Out-Null
+          Copy-Item web/* $webPackage -Recurse -Force
+          Copy-Item config/* $configPackage -Recurse -Force
+          Copy-Item db_scripts/* $dbScriptsPackage -Recurse -Force
+
+          Push-Location windows
+          pyinstaller nas-tools.spec
+          Pop-Location
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: windows/dist/nas-tools.exe
+          if-no-files-found: error
+
+  create-release-send-message:
     runs-on: ubuntu-latest
-    needs: [Windows-build]
+    needs: windows-build
+    permissions:
+      contents: write
+    env:
+      TELEGRAM_TO: ${{ secrets.TELEGRAM_TO }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
     steps:
-    - uses: actions/checkout@v2
-    - name: Release version
-      id: release_version
-      run: |
-        app_version=$(cat version.py |sed -ne "s/APP_VERSION\s=\s'v\(.*\)'/\1/gp")
-        echo "app_version=$app_version" >> $GITHUB_ENV
-    - name: download exe and rename
-      uses: actions/download-artifact@v3
-    - name: get release_informations
-      shell: bash
-      run: |
-        pwd
-        mkdir releases
-        cd windows
-        mv nas-tools.exe /home/runner/work/nas-tools/nas-tools/releases/nastool_win_v${{ env.app_version }}.exe
-        pwd
-    - name: Create release
-      id: create_release
-      uses: actions/create-release@latest
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        tag_name: v${{ env.app_version }}
-        release_name: v${{ env.app_version }}
-        body: ${{ github.event.commits[0].message }}
-        draft: false
-        prerelease: false
-    - name: Upload release asset
-      uses: dwenegar/upload-release-assets@v1
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        release_id: ${{ steps.create_release.outputs.id }}
-        assets_path: |
-            /home/runner/work/nas-tools/nas-tools/releases/
-    - name: Send telegram message (release informations)
-      uses: appleboy/telegram-action@master
-      with:
-        to: ${{ secrets.TELEGRAM_TO }}
-        token: ${{ secrets.TELEGRAM_TOKEN }}
-        format: markdown
-        message: |
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Release version
+        run: |
+          # 从唯一版本源中提取发布标签，并验证解析结果。
+          app_version=$(sed -n "s/^APP_VERSION = 'v\(.*\)'$/\1/p" version.py)
+          test -n "${app_version}"
+          echo "app_version=${app_version}" >> "${GITHUB_ENV}"
+
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: releases
+
+      - name: Rename Windows artifact
+        run: mv releases/nas-tools.exe "releases/nastool_win_v${{ env.app_version }}.exe"
+
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 重跑同一版本时覆盖构建产物，避免因已有 Release 而失败。
+          tag="v${{ env.app_version }}"
+          asset="releases/nastool_win_v${{ env.app_version }}.exe"
+          if gh release view "${tag}" >/dev/null 2>&1; then
+            gh release upload "${tag}" "${asset}" --clobber
+          else
+            gh release create "${tag}" "${asset}" --title "${tag}" --notes-from-tag --target "${GITHUB_SHA}"
+          fi
+
+      - name: Send Telegram message
+        # 通知是可选能力，未配置密钥时不应影响构建和 Release。
+        if: ${{ env.TELEGRAM_TO != '' && env.TELEGRAM_TOKEN != '' }}
+        uses: appleboy/telegram-action@v1
+        with:
+          to: ${{ env.TELEGRAM_TO }}
+          token: ${{ env.TELEGRAM_TOKEN }}
+          format: markdown
+          message: |
             *v${{ env.app_version }}*
 
-            ${{ github.event.commits[0].message }}
+            ${{ github.event.head_commit.message || '手动触发 Windows 版本发布' }}
