@@ -50,7 +50,8 @@ ConfigLock = Lock()
 
 # Flask App
 App = Flask(__name__)
-App.config['JSON_AS_ASCII'] = False
+# Flask 3.x 已移除 JSON_AS_ASCII 配置项，改为直接配置 JSON provider。
+App.json.ensure_ascii = False
 App.secret_key = os.urandom(24)
 App.permanent_session_lifetime = datetime.timedelta(days=30)
 

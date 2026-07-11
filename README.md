@@ -53,9 +53,11 @@ docker pull ghcr.io/zombieht/nas-tools:latest
 镜像内不执行 Git 自动更新。升级时请重新拉取镜像并创建容器，确保运行内容与发布版本一致。
 
 ### 2、本地运行
-python3.10版本，需要预安装cython，如发现缺少依赖包需额外安装
+项目依赖按 Python 3.14 锁定，建议使用虚拟环境安装，避免与系统 Python 包发生冲突。
 ```
 git clone -b main https://github.com/zombieht/nas-tools --recurse-submodule
+python3.14 -m venv .venv
+source .venv/bin/activate
 python3 -m pip install -r requirements.txt
 export NASTOOL_CONFIG="/xxx/config/config.yaml"
 nohup python3 run.py & 

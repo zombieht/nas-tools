@@ -1,6 +1,6 @@
 import os
 import threading
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker, scoped_session
 from sqlalchemy.pool import QueuePool
 
@@ -79,7 +79,8 @@ class MainDb:
         """
         执行SQL语句
         """
-        self.session.execute(sql)
+        # SQLAlchemy 2.x 不再接受裸字符串，需要显式声明为文本 SQL。
+        self.session.execute(text(sql))
 
     def flush(self):
         """
