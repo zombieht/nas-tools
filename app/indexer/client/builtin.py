@@ -56,7 +56,9 @@ class BuiltinIndexer(_IIndexClient):
             if not site.get("cookie"):
                 continue
             url = site.get("signurl") or site.get("rssurl")
-            public_site = self.sites.get_public_sites(url=url)
+            # 私有站点不在公共 BT 站点配置中，统一转换为空字典，避免后续读取
+            # 域名迁移配置时因 None 调用 get() 导致整个索引器列表加载失败。
+            public_site = self.sites.get_public_sites(url=url) or {}
             if public_site:
                 if not public:
                     continue
