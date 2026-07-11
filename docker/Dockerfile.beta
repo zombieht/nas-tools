@@ -18,6 +18,7 @@ WORKDIR ${WORKDIR}
 # 依赖文件来自当前构建提交，避免构建过程读取上游仓库的内容。
 # 固定 Python 构建工具版本，避免 wheel 0.46.0 及以上版本要求 packaging>=24.0，
 # 进而触发 pip 尝试卸载由 apk/distutils 管理的旧版 packaging 并导致构建失败。
+# fast-bencode 1.1.3 未声明 Cython 构建依赖，需要在非隔离环境中复用预装的 Cython。
 COPY package_list.txt requirements.txt ./
 RUN apk add --no-cache --virtual .build-deps libffi-dev \
     && apk add --no-cache $(cat package_list.txt) \
@@ -30,6 +31,7 @@ RUN apk add --no-cache --virtual .build-deps libffi-dev \
     && chmod +x /usr/bin/mc \
     && pip install --upgrade pip==26.1.2 setuptools==83.0.0 wheel==0.45.1 \
     && pip install cython \
+    && pip install --no-build-isolation fast-bencode==1.1.3 \
     && pip install -r requirements.txt \
     && apk del .build-deps \
     && npm install pm2 -g \
