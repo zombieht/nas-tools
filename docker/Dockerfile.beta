@@ -1,5 +1,5 @@
-# 固定 Alpine 补丁版本，确保镜像使用 Python 3.14 且构建结果可复现。
-FROM alpine:3.24.1
+# 固定 Alpine 补丁版本，使用 Python 3.12 避免可选的 _zstd 扩展缺失，并确保构建结果可复现。
+FROM alpine:3.23.5
 ENV LANG="C.UTF-8" \
     TZ="Asia/Shanghai" \
     NASTOOL_CONFIG="/config/config.yaml" \
@@ -19,6 +19,7 @@ WORKDIR ${WORKDIR}
 
 # 依赖文件来自当前构建提交，避免构建过程读取上游仓库的内容。
 # Python 依赖安装到虚拟环境，避免修改由 apk 管理的系统 Python 包。
+# 安装后验证 Flask-Compress 的压缩后端，避免容器启动后才因缺少扩展而退出。
 COPY package_list.txt requirements.txt ./
 RUN apk add --no-cache --virtual .build-deps libffi-dev \
     && apk add --no-cache $(cat package_list.txt) \
@@ -32,6 +33,7 @@ RUN apk add --no-cache --virtual .build-deps libffi-dev \
     && python3 -m venv "${VIRTUAL_ENV}" \
     && pip install --upgrade pip==26.1.2 setuptools==80.9.0 wheel==0.47.0 \
     && pip install -r requirements.txt \
+    && python -c "from flask_compress import Compress" \
     && apk del .build-deps \
     && npm install pm2 -g \
     && rm -rf /tmp/* /root/.cache /var/cache/apk/*
